@@ -181,6 +181,8 @@ function build(data) {
     p.seW = WK.map((_, w) => wsum(p.se, w));
     p.dvW = WK.map((_, w) => wsum(p.dv, w));
     p.semana = WK.map((_, w) => Math.round(3 * (p.tvW[w] * p.pTV + p.enW[w] * p.pEN) + p.seW[w] + (p.isGOE ? 0 : p.dvW[w])));
+    p.npsPts = WK.map((_, w) => {const pc = (p.npsPct || [])[w], inq = p.inqSem || [], dInq = (inq[w] || 0) - (w ? (inq[w - 1] || 0) : 0); if (pc == null || dInq < 5) return 0; return pc >= 0.7 ? 10 : pc >= 0.35 ? 5 : 0;});
+    p.semana = p.semana.map((x, w) => x + p.npsPts[w]);
     p.evo = WK.map((_, w) => w === 0 ? 0 : (p.tvW[w] + p.enW[w]) - (p.tvW[w - 1] + p.enW[w - 1]));
     p.tvT = p.tvW.reduce((a, b) => a + b, 0);
     p.enT = p.enW.reduce((a, b) => a + b, 0);
@@ -212,7 +214,7 @@ function build(data) {
     p.pts[WK.length - 1] += p.bonus.total;
     const TI = WK.length;
     [p.tvW, p.enW, p.seW, p.dvW].forEach(a => a.push(a.reduce((x, y) => x + y, 0)));
-    p.semana.push(p.pts[TI - 1]); p.evo.push(0); p.acum.push(p.acum[TI - 1]);
+    p.semana.push(p.pts[TI - 1]); p.pts.push(p.pts[TI - 1]); p.evo.push(0); p.acum.push(p.acum[TI - 1]);
   });
   return ps;
 }
@@ -288,11 +290,12 @@ function animateTrack(ps, w) {
 
 // Vencedores por semana e pódio do total (destaque)
 function vencedores(ps) {
-  const L = WK.length - 1;
-  const top = [...ps].sort((a, b) => b.pts[L] - a.pts[L]).filter(p => p.pts[L] > 0).slice(0, 3);
+  const W = (typeof wk !== "undefined" && wk < WK.length) ? wk : null;
+  const val = p => W === null ? p.pts[WK.length - 1] : p.semana[W];
+  const top = [...ps].sort((a, b) => val(b) - val(a)).filter(p => val(p) > 0).slice(0, 3);
   const medal = ["🥇", "🥈", "🥉"], cls = ["p1", "p2", "p3"];
   const ordem = [1, 0, 2].filter(i => top[i]);
-  const pod = '<div class="pod">' + ordem.map(i => `<div class="${cls[i]}" style="animation-delay:${i * 0.15}s"><div class="med">${medal[i]}</div><b>${top[i].nome}</b><div>${Math.round(top[i].pts[L])} pts</div></div>`).join("") + "</div>";
+  const pod = '<div class="pod">' + ordem.map(i => `<div class="${cls[i]}" style="animation-delay:${i * 0.15}s"><div class="med">${medal[i]}</div><b>${top[i].nome}</b><div>${Math.round(val(top[i]))} pts</div></div>`).join("") + "</div>";
   const nome = (p, v) => p ? p.nome + " · " + v : "–";
   const cards = WK.map(([i, j], w) => {
     const camp = [...ps].sort((a, b) => b.semana[w] - a.semana[w])[0];
