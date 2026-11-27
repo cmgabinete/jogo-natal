@@ -121,7 +121,7 @@ th:first-child,td:first-child{text-align:left}
     <p class="rules">
       TV ou Meo Energia: 3 pontos por unidade.<br>
       Seguros ou Diversidade: 1 ponto por unidade.<br>
-      Inquéritos NPS (mínimo 10 no mês): 5 pontos, somados no fim do mês.<br>
+      NPS semanal: 10 pontos se a loja tiver 70% ou mais das solicitações, 5 pontos se tiver 35% ou mais (mínimo de 5 inquéritos por semana).<br>
       Desafio de evolução (semanal): 5 pontos ao colaborador que mais sobe em TV e Energia face à semana anterior.
     </p>
   </div>
@@ -129,7 +129,7 @@ th:first-child,td:first-child{text-align:left}
 
 <div id="ended" class="login hide">
   <h2 style="margin:0 0 8px">O jogo terminou</h2>
-  <p class="rules">O jogo terminou a 15 de janeiro. Obrigado a todos.</p>
+  <p class="rules">O jogo terminou a 7 de janeiro. Obrigado a todos.</p>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -313,7 +313,7 @@ function vencedores(ps) {
   return pod + '<div class="wcards">' + cards + "</div>";
 }
 
-// Raspadinhas: 1 por campeão da semana, 1 por melhor evolução, 1 por melhor NPS (elegíveis), 1 por marco atingido.
+// Raspadinhas: 1 por campeão da semana, 1 por melhor evolução, 1 por melhor NPS (elegíveis). Marcos (40, 80, 120 pontos) dão chocolate.
 // Prémio final (acumulado): 3, 2 e 1 folgas para o 1.º, 2.º e 3.º.
 function premios(ps) {
   const L = WK.length - 1, rasp = {}, ganhos = [];
@@ -326,14 +326,15 @@ function premios(ps) {
     const npsW = [...ps].filter(p => p.elig[w] === true && p.nps != null).sort((a, b) => b.nps - a.nps)[0];
     if (npsW) { rasp[npsW.nome]++; ganhos.push(["Melhor NPS", w, npsW.nome]); }
   });
-  ps.forEach(p => MARKS.forEach(m => { if (p.pts[L] >= m) rasp[p.nome]++; }));
+  const choc = {};
+  ps.forEach(p => choc[p.nome] = MARKS.filter(m => p.pts[L] >= m).length);
   const top = [...ps].sort((a, b) => b.pts[L] - a.pts[L]);
   const folgas = {};
   [3, 2, 1].forEach((f, i) => { if (top[i] && top[i].pts[L] > 0) folgas[top[i].nome] = f; });
   const linhas = [...ps].sort((a, b) => (b.pts[L] - a.pts[L]) || (rasp[b.nome] - rasp[a.nome])).map(p =>
-    `<tr><td>${p.nome}</td><td>${rasp[p.nome]}</td><td>${Math.round(p.pts[L])} pts</td><td>${folgas[p.nome] ? folgas[p.nome] + (folgas[p.nome] === 1 ? " folga" : " folgas") : "–"}</td></tr>`).join("");
-  return `<table><tr><th>Colaborador</th><th>Raspadinhas</th><th>Pontos acumulados</th><th>Prémio final</th></tr>${linhas}</table>` +
-    `<p class="rules" style="margin-top:8px">O prémio final é atribuído a 31 de dezembro, com base no total acumulado até essa data.</p>`;
+    `<tr><td>${p.nome}</td><td>${rasp[p.nome]}</td><td>${choc[p.nome]} 🍫</td><td>${Math.round(p.pts[L])} pts</td><td>${folgas[p.nome] ? folgas[p.nome] + (folgas[p.nome] === 1 ? " folga" : " folgas") : "–"}</td></tr>`).join("");
+  return `<table><tr><th>Colaborador</th><th>Raspadinhas</th><th>Chocolates (marcos)</th><th>Pontos acumulados</th><th>Prémio final</th></tr>${linhas}</table>` +
+    `<p class="rules" style="margin-top:8px">O prémio final é atribuído a 31 de dezembro, com base no total acumulado até essa data. Cada marco atingido (40, 80 e 120 pontos) dá um chocolate surpresa.</p>`;
 }
 
 function render() {
