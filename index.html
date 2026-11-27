@@ -433,7 +433,7 @@ async function presencaPage() {
   const feitos = new Set((await sb.from("jogo_presencas").select("nome").eq("dia", hoje)).data.map(x => x.nome));
   box.innerHTML = '<div class="card full"><b style="font-size:18px">Registo de presença</b><p class="rules">Escolhe o teu nome. Cada dia dá ' + PRES_PTS + ' pontos (só a primeira entrada do dia conta).</p>' +
     nomes.map(n => '<button class="pbtn" ' + (feitos.has(n) ? 'disabled' : '') + ' onclick="registarPres(' + JSON.stringify(n).replace(/"/g, '&quot;') + ')">' + n + (feitos.has(n) ? ' ✓ hoje' : '') + '</button>').join("") +
-    '<p id="presMsg" style="margin-top:10px;font-weight:700"></p></div>';
+    '<p id="presMsg" style="margin-top:10px;font-weight:700"></p><button class="pbtn" style="min-width:0" onclick="load()">Ver o jogo ↓</button></div>';
 }
 async function registarPres(nome) {
   if (!confirm("Registar presença de " + nome + " hoje?")) return;
@@ -443,6 +443,7 @@ async function registarPres(nome) {
   m.textContent = "Presença registada para " + nome + ": +" + PRES_PTS + " pontos.";
   m.style.color = "#0a7a3c";
   presencaPage();
+  await load();
 }
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
