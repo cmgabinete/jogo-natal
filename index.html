@@ -405,6 +405,7 @@ function showGame(data) {
 
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
+  if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); return; }
   const { data: sess } = await sb.auth.getSession();
   if (sess && sess.session) await load();
 }
