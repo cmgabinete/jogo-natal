@@ -59,6 +59,7 @@ th:first-child,td:first-child{text-align:left}
 @media (prefers-reduced-motion: reduce){.pod>div,.wcard{animation:none}}
 .pbtn{display:inline-block;margin:4px;min-width:200px;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:700;font-size:15px;cursor:pointer}
 .pbtn:disabled{opacity:.45;cursor:default}
+.modal-d{position:fixed;inset:0;background:rgba(5,10,30,.72);display:flex;align-items:center;justify-content:center;z-index:8000;padding:16px}
 </style>
 </head>
 <body>
@@ -458,21 +459,34 @@ async function respostasMes() {
   const { data } = await sb.from("jogo_respostas").select("dia,nome,pontos").gte("dia", ym + "-01").lte("dia", ym + "-31");
   return data || [];
 }
+let FOGO_TIMER = null, FOGO_ID = 0;
+function pararFogos() {
+  FOGO_ID++;
+  if (FOGO_TIMER) { clearInterval(FOGO_TIMER); FOGO_TIMER = null; }
+  const c = $("fogos"); if (c) c.remove();
+}
 function fogos() {
+  pararFogos();
+  const token = FOGO_ID;
   const c = document.createElement("canvas");
+  c.id = "fogos";
   c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999";
   c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
-  const x = c.getContext("2d"), P = [], cores = ["#ffd700", "#ff4d4d", "#4dd2ff", "#7CFC00", "#ff9ef0"];
-  for (let k = 0; k < 4; k++) {
-    const cx = Math.random() * c.width, cy = c.height * (0.2 + Math.random() * 0.4);
-    for (let i = 0; i < 50; i++) { const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4; P.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 60 + Math.random() * 30, c: cores[k % cores.length] }); }
+  const x = c.getContext("2d"), cores = ["#ffd700", "#ff4d4d", "#4dd2ff", "#7CFC00", "#ff9ef0", "#ffffff"];
+  let P = [];
+  function rebentamento() {
+    const cx = Math.random() * c.width, cy = c.height * (0.12 + Math.random() * 0.45), cor = cores[Math.floor(Math.random() * cores.length)];
+    for (let i = 0; i < 70; i++) { const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5; P.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 90 + Math.random() * 60, c: cor }); }
   }
-  let t = 0;
+  rebentamento();
+  FOGO_TIMER = setInterval(() => { if (token === FOGO_ID) rebentamento(); }, 650);
   (function frame() {
+    if (token !== FOGO_ID) return;
     x.clearRect(0, 0, c.width, c.height);
-    P.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.l--; if (p.l > 0) { x.fillStyle = p.c; x.globalAlpha = Math.max(0, p.l / 90); x.fillRect(p.x, p.y, 3, 3); } });
+    P.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.l--; if (p.l > 0) { x.fillStyle = p.c; x.globalAlpha = Math.max(0, p.l / 150); x.fillRect(p.x, p.y, 5, 5); } });
+    P = P.filter(p => p.l > 0);
     x.globalAlpha = 1;
-    if (++t < 110) requestAnimationFrame(frame); else c.remove();
+    requestAnimationFrame(frame);
   })();
 }
 const npsReal = nome => { const p = JOGADORES.find(x => x.nome === nome); if (!p || p.nps == null) return null; const v = +p.nps; return v <= 1 ? v * 100 : v; };
@@ -497,10 +511,14 @@ async function respostaDeHoje(nome) {
   return data;
 }
 function mostraResultado(html, pts) {
-  $("desafio").innerHTML = '<div class="card full"><b>Desafio do dia</b>' + html + '</div>';
+  const box = $("desafio");
+  box.className = "modal-d";
+  box.innerHTML = '<div class="card full" style="max-width:520px;width:100%"><b>Desafio do dia</b>' + html +
+    '<div style="text-align:center;margin-top:12px"><button class="pbtn" onclick="fecharDesafio()">Avançar</button></div></div>';
   if (pts > 0) fogos();
 }
-const TEMPO_RESPOSTA = 10;
+function fecharDesafio() { pararTimer(); pararFogos(); const box = $("desafio"); box.className = "hide"; box.innerHTML = ""; }
+const TEMPO_RESPOSTA = 15;
 let TIMER = null;
 function pararTimer() { if (TIMER) { clearInterval(TIMER); TIMER = null; } }
 function arrancaTimer(nome, tipo) {
@@ -525,6 +543,7 @@ async function mostrarDesafio(nome) {
   const hoje = hojeISO(), d = DESAFIO[dayNum(hoje)];
   const box = $("desafio");
   box.innerHTML = "";
+  box.className = "hide";
   pararTimer();
   if (!diaJogo(hoje) || !d) return;
   const ja = await respostaDeHoje(nome);
@@ -537,6 +556,7 @@ async function mostrarDesafio(nome) {
     box.innerHTML = '<div class="card full"><b>Desafio do dia</b><p>' + d.pergunta + '</p>' + tempo +
       d.opcoes.map((o, i) => '<button class="pbtn" onclick="responderProduto(' + q + ',' + i + ')">' + o + '</button>').join("") + '</div>';
   }
+  box.className = "modal-d";
   arrancaTimer(nome, d.nps ? "nps" : "produto");
 }
 async function responderProduto(nome, i) {
@@ -604,8 +624,7 @@ async function registarPres(nome) {
   m.style.color = dup ? "#b06000" : "#0a7a3c";
   await mostrarDesafio(nome);
   await load();
-  const dz = $("desafio");
-  if (dz && dz.innerHTML) dz.scrollIntoView({ behavior: "smooth", block: "center" });
+
 }
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
