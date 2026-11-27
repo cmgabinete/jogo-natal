@@ -135,7 +135,7 @@ th:first-child,td:first-child{text-align:left}
 const SUPABASE_URL = "https://nfpjwxezlrunruzqbhjn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Nf9n_q5rIe3t_dek7H0A9w_gloi0dEJ";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const END = new Date("2027-01-16T00:00:00Z");
+const END = new Date("2027-01-07T00:00:00Z");
 const MAX = 100;
 let MARKS = [];
 let WK = [[1, 4], [5, 11], [12, 18], [19, 25], [26, 31]];
@@ -162,8 +162,8 @@ function bonusOf(p) {
 }
 
 // Ponderador da GOE, só para equilibrar o jogo. Aplica-se aos pontos semanais de TV e Meo Energia.
-// Atualizar à mão a cada mês (nome da GOE e fatores). Valores definidos para dezembro: TV 0,75 e Meo Energia 0,80.
-const GOE_POND = { nome: "Adriana", tv: 0.75, en: 0.80 };
+// Atualizar à mão a cada mês (nome da GOE e fatores). Valores definidos para dezembro: TV 0,70 e Meo Energia 0,75.
+const GOE_POND = { nome: "Adriana", tv: 0.70, en: 0.75 };
 function pondGOE(ps) {
   ps.forEach(p => { if (p.nome === GOE_POND.nome) { p.pTV = GOE_POND.tv; p.pEN = GOE_POND.en; p.isGOE = true; } });
 }
