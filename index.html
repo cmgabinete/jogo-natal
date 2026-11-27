@@ -397,7 +397,7 @@ function showGame(data) {
   $("game").classList.remove("hide");
   if (Array.isArray(data.semanas) && data.semanas.length) WK = data.semanas;
   const DIM = WK[WK.length - 1][1];
-  MARKS = [60, 120, 180];
+  MARKS = [40, 80, 120];
   G = { ps: build(data), mes: data.mes };
   initSleds(G.ps);
   render();
