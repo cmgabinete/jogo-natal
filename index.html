@@ -57,6 +57,8 @@ th:first-child,td:first-child{text-align:left}
 .wcard{background:#f2f6fd;border:1px solid #d6e2f5;border-radius:12px;padding:10px 12px;min-width:210px;flex:1;animation:rise .6s cubic-bezier(.2,0,0,1) both}
 @keyframes rise{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.pod>div,.wcard{animation:none}}
+.pbtn{display:inline-block;margin:4px;min-width:200px;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:700;font-size:15px;cursor:pointer}
+.pbtn:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -131,6 +133,7 @@ th:first-child,td:first-child{text-align:left}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<div id="presenca" class="hide" style="max-width:640px;margin:16px auto;padding:0 14px"></div>
 <script>
 const SUPABASE_URL = "https://nfpjwxezlrunruzqbhjn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Nf9n_q5rIe3t_dek7H0A9w_gloi0dEJ";
@@ -168,7 +171,7 @@ function pondGOE(ps) {
   ps.forEach(p => { if (p.nome === GOE_POND.nome) { p.pTV = GOE_POND.tv; p.pEN = GOE_POND.en; p.isGOE = true; } });
 }
 
-function build(data) {
+function build(data, presList) {
   const ps = data.jogadores.map(p => ({
     nome: p.nome, tv: p.tv || [], en: p.energia || [], se: p.seguros || [], dv: p.diversidade || [], bon: [],
     inq: p.inqueritos, nps: p.nps, elig: p.elegivel || [], seg: p.seg, div: p.div, goe: !!p.goe,
@@ -183,6 +186,7 @@ function build(data) {
     p.semana = WK.map((_, w) => Math.round(3 * (p.tvW[w] * p.pTV + p.enW[w] * p.pEN) + p.seW[w] + (p.isGOE ? 0 : p.dvW[w])));
     p.npsPts = WK.map((_, w) => {const pc = (p.npsPct || [])[w], inq = p.inqSem || [], dInq = (inq[w] || 0) - (w ? (inq[w - 1] || 0) : 0); if (pc == null || dInq < 5) return 0; return pc >= 0.7 ? 10 : pc >= 0.35 ? 5 : 0;});
     p.semana = p.semana.map((x, w) => x + p.npsPts[w]);
+    p.semana = p.semana.map((x, w) => x + presPts(p.nome, w, presList));
     p.evo = WK.map((_, w) => w === 0 ? 0 : (p.tvW[w] + p.enW[w]) - (p.tvW[w - 1] + p.enW[w - 1]));
     p.tvT = p.tvW.reduce((a, b) => a + b, 0);
     p.enT = p.enW.reduce((a, b) => a + b, 0);
@@ -392,20 +396,58 @@ function render() {
   $("vence").innerHTML = vencedores(ps);
 }
 
-function showGame(data) {
+function showGame(data, presList) {
   $("loginBox").classList.add("hide");
   $("game").classList.remove("hide");
   if (Array.isArray(data.semanas) && data.semanas.length) WK = data.semanas;
   const DIM = WK[WK.length - 1][1];
   MARKS = [40, 80, 120];
-  G = { ps: build(data), mes: data.mes };
+  G = { ps: build(data, presList), mes: data.mes };
   initSleds(G.ps);
   render();
 }
 
+const PRES_PTS = 5;
+const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+// Pontos de presença: 5 por dia em que a pessoa entrou (só conta a primeira entrada do dia).
+function presPts(nome, w, presList) {
+  const dias = new Set((presList || []).filter(x => x.nome === nome).map(x => x.dia));
+  let n = 0;
+  dias.forEach(d => { const day = +String(d).slice(8, 10); if (WK[w] && day >= WK[w][0] && day <= WK[w][1]) n++; });
+  return n * PRES_PTS;
+}
+async function presencasMes() {
+  const t = new Date(), ym = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0");
+  const { data } = await sb.from("jogo_presencas").select("dia,nome").gte("dia", ym + "-01").lte("dia", ym + "-31");
+  return data || [];
+}
+async function presencaPage() {
+  $("loginBox").classList.add("hide");
+  const box = $("presenca");
+  box.classList.remove("hide");
+  box.innerHTML = '<div class="card full" style="text-align:center"><b>A carregar…</b></div>';
+  const { data } = await sb.from("jogo").select("data").eq("id", "jogo").maybeSingle();
+  if (!data) { box.innerHTML = '<div class="card full">Ainda não há jogo para mostrar.</div>'; return; }
+  const nomes = (data.data.jogadores || []).map(p => p.nome);
+  const hoje = hojeISO();
+  const feitos = new Set((await sb.from("jogo_presencas").select("nome").eq("dia", hoje)).data.map(x => x.nome));
+  box.innerHTML = '<div class="card full"><b style="font-size:18px">Registo de presença</b><p class="rules">Escolhe o teu nome. Cada dia dá ' + PRES_PTS + ' pontos (só a primeira entrada do dia conta).</p>' +
+    nomes.map(n => '<button class="pbtn" ' + (feitos.has(n) ? 'disabled' : '') + ' onclick="registarPres(' + JSON.stringify(n).replace(/"/g, '&quot;') + ')">' + n + (feitos.has(n) ? ' ✓ hoje' : '') + '</button>').join("") +
+    '<p id="presMsg" style="margin-top:10px;font-weight:700"></p></div>';
+}
+async function registarPres(nome) {
+  if (!confirm("Registar presença de " + nome + " hoje?")) return;
+  const { error } = await sb.from("jogo_presencas").insert({ dia: hojeISO(), nome });
+  const m = $("presMsg");
+  if (error) { m.textContent = (error.code === "23505") ? nome + " já tem presença registada hoje." : "Não foi possível registar. Tenta outra vez."; m.style.color = "#b00"; return; }
+  m.textContent = "Presença registada para " + nome + ": +" + PRES_PTS + " pontos.";
+  m.style.color = "#0a7a3c";
+  presencaPage();
+}
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
   if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); return; }
+  if (new URLSearchParams(location.search).has("presenca")) { await presencaPage(); return; }
   const { data: sess } = await sb.auth.getSession();
   if (sess && sess.session) await load();
 }
@@ -413,7 +455,7 @@ async function init() {
 async function load() {
   const { data, error } = await sb.from("jogo").select("data").eq("id", "jogo").maybeSingle();
   if (error || !data) { $("loginErr").textContent = "Ainda não há dados para mostrar."; return; }
-  showGame(data.data);
+  showGame(data.data, await presencasMes());
 }
 
 $("btnLogin").onclick = async () => {
