@@ -409,6 +409,8 @@ function showGame(data, presList) {
 }
 
 const PRES_PTS = 5;
+const DIAS_FORA = ["12-25"];
+function diaJogo(iso) { const md = String(iso).slice(5); return md.startsWith("12-") && !DIAS_FORA.includes(md); }
 const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 // Pontos de presença: 5 por dia em que a pessoa entrou (só conta a primeira entrada do dia).
 function presPts(nome, w, presList) {
@@ -431,12 +433,14 @@ async function presencaPage() {
   if (!data) { box.innerHTML = '<div class="card full">Ainda não há jogo para mostrar.</div>'; return; }
   const nomes = (data.data.jogadores || []).map(p => p.nome);
   const hoje = hojeISO();
+  if (!diaJogo(hoje)) { box.innerHTML = '<div class="card full"><b>Hoje não há registo de presença.</b><p class="rules">O jogo decorre de 1 a 31 de dezembro, exceto a 25.</p><button class="pbtn" onclick="load()">Ver o jogo ↓</button></div>'; return; }
   const feitos = new Set((await sb.from("jogo_presencas").select("nome").eq("dia", hoje)).data.map(x => x.nome));
   box.innerHTML = '<div class="card full"><b style="font-size:18px">Registo de presença</b><p class="rules">Escolhe o teu nome. Cada dia dá ' + PRES_PTS + ' pontos (só a primeira entrada do dia conta).</p>' +
     nomes.map(n => '<button class="pbtn" ' + (feitos.has(n) ? 'disabled' : '') + ' onclick="registarPres(' + JSON.stringify(n).replace(/"/g, '&quot;') + ')">' + n + (feitos.has(n) ? ' ✓ hoje' : '') + '</button>').join("") +
     '<p id="presMsg" style="margin-top:10px;font-weight:700"></p><button class="pbtn" style="min-width:0" onclick="load()">Ver o jogo ↓</button></div>';
 }
 async function registarPres(nome) {
+  if (!diaJogo(hojeISO())) return;
   if (!confirm("Registar presença de " + nome + " hoje?")) return;
   const { error } = await sb.from("jogo_presencas").insert({ dia: hojeISO(), nome });
   const m = $("presMsg");
