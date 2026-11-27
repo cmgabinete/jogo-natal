@@ -488,6 +488,7 @@ function avaliaNPS(nome, dec) {
   return { msg: "O teu NPS é " + Math.round(real) + "%. Como declaraste abaixo do real, não ganhas o bónus nem perdes pontos.", pts: 0, correta: false };
 }
 async function gravarResp(nome, tipo, resposta, correta, pontos) {
+  if (PREVIEW) return null;
   const { error } = await sb.from("jogo_respostas").insert({ dia: hojeISO(), nome, tipo, resposta: String(resposta), correta, pontos });
   return error;
 }
@@ -562,7 +563,8 @@ async function responderNPS(nome) {
 const PRES_PTS = 2;
 const DIAS_FORA = ["12-25"];
 function diaJogo(iso) { const md = String(iso).slice(5); return md.startsWith("12-") && !DIAS_FORA.includes(md); }
-const hojeISO = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const PREVIEW = new URLSearchParams(location.search).has("gestao") ? new URLSearchParams(location.search).get("dia") : null;
+const hojeISO = () => { if (PREVIEW) return PREVIEW; const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 // Pontos de presença: 5 por dia em que a pessoa entrou (só conta a primeira entrada do dia).
 function presPts(nome, w, presList) {
   const dias = new Set((presList || []).filter(x => x.nome === nome).map(x => x.dia));
@@ -593,7 +595,7 @@ async function presencaPage() {
 async function registarPres(nome) {
   if (!diaJogo(hojeISO())) return;
   if (!confirm("Registar presença de " + nome + " hoje?")) return;
-  const { error } = await sb.from("jogo_presencas").insert({ dia: hojeISO(), nome });
+  const { error } = PREVIEW ? { error: null } : await sb.from("jogo_presencas").insert({ dia: hojeISO(), nome });
   const dup = error && error.code === "23505";
   if (error && !dup) { $("presMsg").textContent = "Não foi possível registar. Tenta outra vez."; $("presMsg").style.color = "#b00"; return; }
   await presencaPage();
@@ -611,9 +613,18 @@ async function init() {
   if (sess && sess.session) await load();
 }
 
+function mostraAguarda() {
+  let el = $("aguarda");
+  if (!el) { el = document.createElement("div"); el.id = "aguarda"; el.className = "card full"; el.style.cssText = "max-width:560px;margin:24px auto;text-align:center"; document.body.insertBefore(el, document.body.firstChild); }
+  el.innerHTML = '<b style="font-size:18px">Ainda sem dados, começamos em breve.</b><p class="rules">O jogo abre quando for carregado o Excel de dezembro.</p>';
+  $("game").classList.add("hide");
+  $("loginBox").classList.add("hide");
+}
 async function load() {
   const { data, error } = await sb.from("jogo").select("data").eq("id", "jogo").maybeSingle();
   if (error || !data) { $("loginErr").textContent = "Ainda não há dados para mostrar."; return; }
+  const gestao = new URLSearchParams(location.search).has("gestao");
+  if (!gestao && !String(data.data.mes || "").toLowerCase().startsWith("dezembro")) { mostraAguarda(); return; }
   showGame(data.data, await presencasMes(), await respostasMes());
 }
 
