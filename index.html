@@ -176,7 +176,7 @@ function pondGOE(ps) {
 function build(data, presList, respList) {
   const ps = data.jogadores.map(p => ({
     nome: p.nome, tv: p.tv || [], en: p.energia || [], se: p.seguros || [], dv: p.diversidade || [], bon: [],
-    inq: p.inqueritos, nps: p.nps, elig: p.elegivel || [], seg: p.seg, div: p.div, goe: !!p.goe,
+    inq: p.inqueritos, nps: p.nps, elig: WK.map((_, w) => { const pc = (p.npsPct || [])[w]; return pc != null && pc >= 0.7; }), seg: p.seg, div: p.div, goe: !!p.goe,
     objTV: num(p.objTV), objEN: num(p.objEN), pTV: 1, pEN: 1, isGOE: false
   }));
   pondGOE(ps);
@@ -307,11 +307,11 @@ function vencedores(ps) {
   const cards = WK.map(([i, j], w) => {
     const camp = [...ps].sort((a, b) => b.semana[w] - a.semana[w])[0];
     const evo = [...ps].sort((a, b) => b.evo[w] - a.evo[w])[0];
-    const npsW = [...ps].filter(p => p.elig[w] === true && p.nps != null).sort((a, b) => b.nps - a.nps)[0];
+    const npsW = [...ps].filter(p => p.nps != null).sort((a, b) => b.nps - a.nps)[0];
     return `<div class="wcard"><b>Semana ${w + 1}</b> <span class="mut">${i}–${j}</span>` +
       `<div>🏆 ${camp && camp.semana[w] > 0 ? nome(camp, Math.round(camp.semana[w]) + " pts") : "–"}</div>` +
       `<div>📈 ${evo && evo.evo[w] > 0 ? nome(evo, "+" + evo.evo[w] + " unid.") : "–"}</div>` +
-      `<div>⭐ ${npsW ? nome(npsW, Math.round(npsW.nps * 100) + "% NPS") : "–"}</div></div>`;
+      `<div>⭐ ${npsW ? nome(npsW, Math.round(npsW.nps * 100) + "% NPS") + (npsW.elig[w] === true ? "" : " · não recebe prémio (não cumpre 70%)") : "–"}</div></div>`;
   }).join("");
   return pod + '<div class="wcards">' + cards + "</div>";
 }
@@ -326,8 +326,8 @@ function premios(ps) {
     if (camp && camp.semana[w] > 0) { rasp[camp.nome]++; ganhos.push(["Campeão da semana", w, camp.nome]); }
     const evo = [...ps].sort((a, b) => b.evo[w] - a.evo[w])[0];
     if (evo && evo.evo[w] > 0) { rasp[evo.nome]++; ganhos.push(["Melhor evolução", w, evo.nome]); }
-    const npsW = [...ps].filter(p => p.elig[w] === true && p.nps != null).sort((a, b) => b.nps - a.nps)[0];
-    if (npsW) { rasp[npsW.nome]++; ganhos.push(["Melhor NPS", w, npsW.nome]); }
+    const npsW = [...ps].filter(p => p.nps != null).sort((a, b) => b.nps - a.nps)[0];
+    if (npsW && npsW.elig[w] === true) { rasp[npsW.nome]++; ganhos.push(["Melhor NPS", w, npsW.nome]); }
   });
   const choc = {};
   ps.forEach(p => choc[p.nome] = MARKS.filter(m => p.pts[L] >= m).length);
@@ -384,7 +384,7 @@ function render() {
   const isLast = wk === WK.length - 1;
   const campeao = [...ps].sort((a, b) => b.semana[wk] - a.semana[wk])[0];
   const evo = [...ps].sort((a, b) => b.evo[wk] - a.evo[wk])[0];
-  const npsW = [...ps].filter(p => p.elig[wk] === true && p.nps != null).sort((a, b) => b.nps - a.nps)[0];
+  const npsW = [...ps].filter(p => p.nps != null).sort((a, b) => b.nps - a.nps)[0];
   const lider = [...ps].sort((a, b) => b.pts[wk] - a.pts[wk])[0];
   if (isTot) {
     const lid = [...ps].sort((a, b) => b.pts[wk] - a.pts[wk])[0];
@@ -393,7 +393,7 @@ function render() {
   $("cats").innerHTML =
     cat("🏆 Campeão da semana", hasW && campeao.semana[wk] > 0 ? campeao.nome : "–") +
     cat("📈 Melhor evolução", hasW && evo && evo.evo[wk] > 0 ? evo.nome : "–") +
-    cat("⭐ Melhor NPS (elegíveis)", npsW ? npsW.nome + " · " + Math.round(npsW.nps * 100) + "%" : "–") +
+    cat("⭐ Melhor NPS", npsW ? npsW.nome + " · " + Math.round(npsW.nps * 100) + "%" + (npsW.elig[wk] === true ? " · recebe raspadinha" : " · não recebe prémio (não cumpre 70%)") : "–") +
     cat("🏅 Campeão acumulado (até esta semana)", lider && lider.pts[wk] > 0 ? lider.nome + " · " + Math.round(lider.pts[wk]) + " pts" : "–") +
     cat("📅 Mês", G.mes || "–");
   $("pre").innerHTML = premios(ps);
