@@ -142,7 +142,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const END = new Date("2027-01-07T00:00:00Z");
 const MAX = 100;
 let MARKS = [];
-let WK = [[1, 4], [5, 11], [12, 18], [19, 25], [26, 31]];
+let WK = [[1, 6], [7, 13], [14, 20], [21, 27], [28, 31]];
 const NS = "http://www.w3.org/2000/svg";
 let G = null, wk = 0, shown = {}, raf = 0, SC = 60;
 
@@ -186,7 +186,7 @@ function build(data, presList, respList) {
     p.seW = WK.map((_, w) => wsum(p.se, w));
     p.dvW = WK.map((_, w) => wsum(p.dv, w));
     p.semana = WK.map((_, w) => Math.round(5 * p.tvW[w] * p.pTV + 4 * p.enW[w] * p.pEN + p.seW[w] + (p.isGOE ? 0 : p.dvW[w])));
-    p.npsPts = WK.map((_, w) => {const pc = (p.npsPct || [])[w], inq = p.inqSem || [], dInq = (inq[w] || 0) - (w ? (inq[w - 1] || 0) : 0); if (pc == null || dInq < 5) return 0; return pc >= 0.7 ? 10 : pc >= 0.35 ? 5 : 0;});
+    p.npsPts = WK.map((_, w) => {const pc = (p.npsPct || [])[w], inq = p.inqSem || [], dInq = (inq[w] || 0) - (w ? (inq[w - 1] || 0) : 0), dAnt = w > 1 ? (inq[w - 1] || 0) - (inq[w - 2] || 0) : 0; if (pc == null) return 0; if (w >= 1 && dInq < 5) return 0; if (w === 2 && dInq <= dAnt) return 0; if (w === WK.length - 1 && w >= 1 && dInq < 10) return 0; return pc >= 0.7 ? 10 : pc >= 0.35 ? 5 : 0;});
     p.semana = p.semana.map((x, w) => x + p.npsPts[w]);
     p.semana = p.semana.map((x, w) => x + presPts(p.nome, w, presList));
     p.semana = p.semana.map((x, w) => x + respPts(p.nome, w, respList));
@@ -630,7 +630,7 @@ async function registarPres(nome) {
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
   if (new URLSearchParams(location.search).has("presenca")) { await presencaPage(); return; }
-  if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); return; }
+  if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); gestaoPainel(); return; }
   const { data: sess } = await sb.auth.getSession();
   if (sess && sess.session) await load();
 }
@@ -648,6 +648,61 @@ async function load() {
   const gestao = new URLSearchParams(location.search).has("gestao");
   if (!gestao && !String(data.data.mes || "").toLowerCase().startsWith("dezembro")) { mostraAguarda(); return; }
   showGame(data.data, await presencasMes(), await respostasMes());
+}
+
+const LEITURAS = ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04"];
+function gestaoPainel() {
+  if (document.getElementById("lerSemana")) return;
+  const el = document.createElement("div");
+  el.id = "lerSemana";
+  el.className = "card full";
+  el.style.cssText = "max-width:760px;margin:12px auto;text-align:left";
+  el.innerHTML = '<b>Ler semana (leitura de segunda-feira)</b><p class="rules">Lê o Excel que estiver carregado na app de vendas. Precisa do mesmo login da app de vendas. Só conta se tiver dados até ao domingo anterior.</p><div id="lsLogin"><input id="lsEmail" type="email" placeholder="Email" style="width:220px"> <input id="lsPass" type="password" placeholder="Palavra-passe" style="width:160px"> <button id="lsEntrar" class="chip">Entrar</button> <span id="lsErr" class="rules"></span></div><div id="lsPainel" class="hide"><button id="btnLerSemana" class="chip">Ler agora</button></div><div id="lerSemanaOut" class="rules" style="margin-top:8px"></div>';
+  document.body.insertBefore(el, document.body.firstChild);
+  $("lsEntrar").onclick = async () => {
+    $("lsErr").textContent = "";
+    const { error } = await sb.auth.signInWithPassword({ email: $("lsEmail").value.trim(), password: $("lsPass").value });
+    if (error) { $("lsErr").textContent = "Email ou palavra-passe incorretos."; return; }
+    $("lsPass").value = "";
+    $("lsLogin").classList.add("hide");
+    $("lsPainel").classList.remove("hide");
+  };
+  $("btnLerSemana").onclick = lerSemana;
+  sb.auth.getSession().then(({ data }) => { if (data && data.session) { $("lsLogin").classList.add("hide"); $("lsPainel").classList.remove("hide"); } });
+}
+async function lerSemana() {
+  const out = $("lerSemanaOut");
+  out.textContent = "A ler…";
+  const { data: cur, error } = await sb.from("snap").select("data").eq("id", "current").maybeSingle();
+  if (error) { out.textContent = "Não consegui ler o Excel da app de vendas: " + error.message; return; }
+  const S = cur && cur.data;
+  if (!S) { out.textContent = "Não há Excel carregado na app de vendas."; return; }
+  const hoje = new Date();
+  const hojeISO = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");
+  const ehLeitura = LEITURAS.includes(hojeISO);
+  const domingo = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
+  const diaDom = domingo.getDate();
+  const dia = S.dia || S.dias || 0;
+  const mesOk = /dezembro/i.test(String(S.mes));
+  const ok = mesOk && dia >= diaDom;
+  const prox = LEITURAS.find(d => d >= hojeISO) || "–";
+  const estado = !mesOk
+    ? "<b style='color:#d64545'>o Excel carregado é de " + S.mes + ", não de dezembro. Não serve para as leituras.</b>"
+    : ok
+      ? "<b style='color:#2e9e5b'>pronto para a leitura: dados de dezembro até ao dia " + dia + ".</b>"
+      : "<b style='color:#d64545'>ainda não chega: precisa de dados de dezembro até ao dia " + diaDom + ", e o Excel está até ao dia " + dia + ".</b>";
+  const at = S.at ? new Date(S.at).toLocaleString("pt-PT") : "–";
+  const linhas = (S.vendedores || []).map(v => {
+    const tv = v.k && v.k.TV ? v.k.TV.real : "–";
+    const en = v.k && v.k["Meo Energia"] ? v.k["Meo Energia"].real : "–";
+    return "<tr><td>" + v.nome + "</td><td>" + tv + "</td><td>" + en + "</td></tr>";
+  }).join("");
+  out.innerHTML =
+    (ehLeitura ? "" : "<div><b>Hoje não é dia de leitura</b> (7, 14, 21 e 28 de dezembro e 4 de janeiro). Pré-visualização.</div>") +
+    "<div>Próxima leitura: <b>" + prox + "</b>.</div>" +
+    "<div>Excel carregado: <b>" + S.mes + "</b>, dados até ao dia <b>" + dia + "</b>, carregado a " + at + ".</div>" +
+    "<div>Estado: " + estado + "</div>" +
+    "<table style='margin-top:8px'><tr><th>Pessoa</th><th>TV (acumulado)</th><th>Meo Energia (acumulado)</th></tr>" + linhas + "</table>";
 }
 
 $("btnLogin").onclick = async () => {
