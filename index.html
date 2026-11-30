@@ -120,9 +120,9 @@ th:first-child,td:first-child{text-align:left}
   <div class="card full">
     <h2>Como se ganham pontos</h2>
     <p class="rules">
-      TV ou Meo Energia: 3 pontos por unidade.<br>
+      TV: 5 pontos por unidade. Meo Energia: 4 pontos por unidade. No fim do mês, quem tiver 100% em TV e 100% em Meo Energia ganha 20 pontos extra.<br>
       Seguros ou Diversidade: 1 ponto por unidade.<br>
-      NPS semanal: 10 pontos se a loja tiver 70% ou mais das solicitações, 5 pontos se tiver 35% ou mais (mínimo de 5 inquéritos por semana).<br>
+      NPS semanal (individual): 10 pontos se tiveres 70% ou mais das solicitações, 5 pontos se tiveres 35% ou mais (mínimo de 5 inquéritos por semana).<br>
       Desafio de evolução (semanal): 5 pontos ao colaborador que mais sobe em TV e Energia face à semana anterior.
     </p>
   </div>
@@ -162,6 +162,7 @@ function bonusOf(p) {
   else if (pctTV >= 100) items.push(["Objetivo TV", 5]);
   if (sellsDiv) { if (p.div >= 1.6) items.push(["Diversidade 160%", 5]); }
   else if (pctEN >= 100) items.push(["Objetivo Meo Energia", 5]);
+  if (pctTV >= 100 && pctEN >= 100) items.push(["TV e Meo Energia 100%", 20]);
   return { total: items.reduce((a, b) => a + b[1], 0), items };
 }
 
@@ -184,7 +185,7 @@ function build(data, presList, respList) {
     p.enW = WK.map((_, w) => wsum(p.en, w));
     p.seW = WK.map((_, w) => wsum(p.se, w));
     p.dvW = WK.map((_, w) => wsum(p.dv, w));
-    p.semana = WK.map((_, w) => Math.round(3 * (p.tvW[w] * p.pTV + p.enW[w] * p.pEN) + p.seW[w] + (p.isGOE ? 0 : p.dvW[w])));
+    p.semana = WK.map((_, w) => Math.round(5 * p.tvW[w] * p.pTV + 4 * p.enW[w] * p.pEN + p.seW[w] + (p.isGOE ? 0 : p.dvW[w])));
     p.npsPts = WK.map((_, w) => {const pc = (p.npsPct || [])[w], inq = p.inqSem || [], dInq = (inq[w] || 0) - (w ? (inq[w - 1] || 0) : 0); if (pc == null || dInq < 5) return 0; return pc >= 0.7 ? 10 : pc >= 0.35 ? 5 : 0;});
     p.semana = p.semana.map((x, w) => x + p.npsPts[w]);
     p.semana = p.semana.map((x, w) => x + presPts(p.nome, w, presList));
@@ -196,7 +197,7 @@ function build(data, presList, respList) {
   for (let d = 0; d < 31; d++) {
     let best = null, bp = 0;
     ps.forEach(p => {
-      const pt = 3 * (num(p.tv[d]) + num(p.en[d])) + num(p.se[d]) + num(p.dv[d]);
+      const pt = 5 * num(p.tv[d]) + 4 * num(p.en[d]) + num(p.se[d]) + num(p.dv[d]);
       if (pt > bp) { bp = pt; best = p; }
     });
     if (best) {
@@ -231,8 +232,8 @@ function eventsOf(ps, w) {
   ps.forEach(p => {
     for (let d = i; d <= j; d++) {
       const k = d - 1;
-      if (num(p.tv[k])) out.push({ d, nome: p.nome, t: "TV", q: num(p.tv[k]), pts: 3 * num(p.tv[k]) });
-      if (num(p.en[k])) out.push({ d, nome: p.nome, t: "Meo Energia", q: num(p.en[k]), pts: 3 * num(p.en[k]) });
+      if (num(p.tv[k])) out.push({ d, nome: p.nome, t: "TV", q: num(p.tv[k]), pts: 5 * num(p.tv[k]) });
+      if (num(p.en[k])) out.push({ d, nome: p.nome, t: "Meo Energia", q: num(p.en[k]), pts: 4 * num(p.en[k]) });
       if (num(p.se[k])) out.push({ d, nome: p.nome, t: "Seguros", q: num(p.se[k]), pts: num(p.se[k]) });
       if (num(p.dv[k])) out.push({ d, nome: p.nome, t: "Diversidade", q: num(p.dv[k]), pts: num(p.dv[k]) });
     }
@@ -444,7 +445,7 @@ const DESAFIO = {
   15: {nps: true}
 };
 
-const PRODUTO_PTS = 5, NPS_BONUS = 10, NPS_PENAL = 10;
+const PRODUTO_PTS = 1, NPS_BONUS = 10, NPS_PENAL = 10;
 const MSG_ERRO = ["Não faz mal! Amanhã há uma nova oportunidade.", "Quase! Lê a explicação e tenta de novo amanhã.", "Errar também ensina. O importante é continuar."];
 const MSG_NPS_BAIXO = "Continua! Cada solicitação conta para chegarmos aos 70%.";
 let JOGADORES = [];
