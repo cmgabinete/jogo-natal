@@ -666,8 +666,8 @@ async function registoDia() {
     sb.from("jogo_respostas").select("dia,nome,tipo,correta,pontos,resposta").gte("dia", ym + "-01").lte("dia", ym + "-31")
   ]);
   if (pr.error || rs.error) { box.innerHTML = "<p class='rules'>Não consegui ler os registos: " + ((pr.error || rs.error).message) + "</p>"; return; }
-  const hoje = hojeISO();
-  const dias = [...Array(31)].map((_, i) => ym + "-" + String(i + 1).padStart(2, "0")).filter(d => d <= hoje);
+  const nDias = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  const dias = [...Array(nDias)].map((_, i) => ym + "-" + String(i + 1).padStart(2, "0"));
   const pres = new Set(pr.data.map(x => x.dia + "|" + x.nome));
   const resp = {};
   rs.data.forEach(x => { resp[x.dia + "|" + x.nome] = x; });
