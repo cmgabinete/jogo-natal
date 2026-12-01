@@ -164,10 +164,9 @@ function bonusOf(p) {
   const pctTV = p.objTV > 0 ? 100 * p.tvT / p.objTV : 0;
   const pctEN = p.objEN > 0 ? 100 * p.enT / p.objEN : 0;
   if (p.nps != null && p.nps >= 0.7) items.push(["NPS 70%", 5]);
-  if (sellsSeg) { if (p.seg >= 0.15) items.push(["Seguros 15%", 5]); }
-  else if (pctTV >= 100) items.push(["Objetivo TV", 5]);
-  if (sellsDiv) { if (p.div >= 1.6) items.push(["Diversidade 160%", 5]); }
-  else if (pctEN >= 100) items.push(["Objetivo Meo Energia", 5]);
+  // Só as regras publicadas: seguros 15% e diversidade 160% dão 5 pontos cada. Objetivos TV/Meo Energia isolados não dão bónus.
+  if (sellsSeg && p.seg >= 0.15) items.push(["Seguros 15%", 5]);
+  if (sellsDiv && p.div >= 1.6) items.push(["Diversidade 160%", 5]);
   if (pctTV >= 100 && pctEN >= 100) items.push(["TV e Meo Energia 100%", 20]);
   return { total: items.reduce((a, b) => a + b[1], 0), items };
 }
