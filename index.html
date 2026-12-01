@@ -658,7 +658,7 @@ async function registoDia() {
     box.id = "registoDia";
     box.className = "card full";
     box.style.cssText = "max-width:100%;margin:12px auto;text-align:left;overflow-x:auto";
-    document.body.insertBefore(box, document.body.firstChild);
+    document.body.appendChild(box);
   }
   const t = new Date(), ym = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0");
   const [pr, rs] = await Promise.all([
