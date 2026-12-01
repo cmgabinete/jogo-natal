@@ -356,6 +356,7 @@ function render() {
     if (!el) return;
     const pos = byPos.indexOf(p);
     el.textContent = pos < 3 && p.pts[wk] > 0 ? p.nome.split(" ")[0] : "";
+    el.setAttribute("y", -22 - pos * 14); // nomes empilhados por posição para não se sobreporem
   });
 
   const ev = eventsOf(ps, wk);
