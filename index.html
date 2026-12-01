@@ -586,7 +586,7 @@ const DIAS_FORA = ["12-25"];
 function diaJogo(iso) { const md = String(iso).slice(5); return md.startsWith("12-") && !DIAS_FORA.includes(md); }
 const PREVIEW = new URLSearchParams(location.search).has("gestao") ? new URLSearchParams(location.search).get("dia") : null;
 const hojeISO = () => { if (PREVIEW) return PREVIEW; const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-// Pontos de presença: 5 por dia em que a pessoa entrou (só conta a primeira entrada do dia).
+// Pontos de presença: 2 por dia em que a pessoa entrou (só conta a primeira entrada do dia).
 function presPts(nome, w, presList) {
   const dias = new Set((presList || []).filter(x => x.nome === nome).map(x => x.dia));
   let n = 0;
@@ -630,7 +630,7 @@ async function registarPres(nome) {
 async function init() {
   if (new Date() >= END) { $("loginBox").classList.add("hide"); $("ended").classList.remove("hide"); return; }
   if (new URLSearchParams(location.search).has("presenca")) { await presencaPage(); return; }
-  if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); gestaoPainel(); return; }
+  if (new URLSearchParams(location.search).has("gestao")) { $("loginBox").classList.add("hide"); await load(); gestaoPainel(); await registoDia(); return; }
   const { data: sess } = await sb.auth.getSession();
   if (sess && sess.session) await load();
 }
@@ -648,6 +648,46 @@ async function load() {
   const gestao = new URLSearchParams(location.search).has("gestao");
   if (!gestao && !String(data.data.mes || "").toLowerCase().startsWith("dezembro")) { mostraAguarda(); return; }
   showGame(data.data, await presencasMes(), await respostasMes());
+}
+
+// Quadro de gestão: por pessoa e por dia, presença (P) e resposta do desafio (✔ certa, ✘ errada). Pontos = presenças x 2 + pontos das respostas.
+async function registoDia() {
+  let box = document.getElementById("registoDia");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "registoDia";
+    box.className = "card full";
+    box.style.cssText = "max-width:100%;margin:12px auto;text-align:left;overflow-x:auto";
+    document.body.insertBefore(box, document.body.firstChild);
+  }
+  const t = new Date(), ym = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0");
+  const [pr, rs] = await Promise.all([
+    sb.from("jogo_presencas").select("dia,nome").gte("dia", ym + "-01").lte("dia", ym + "-31"),
+    sb.from("jogo_respostas").select("dia,nome,tipo,correta,pontos,resposta").gte("dia", ym + "-01").lte("dia", ym + "-31")
+  ]);
+  if (pr.error || rs.error) { box.innerHTML = "<p class='rules'>Não consegui ler os registos: " + ((pr.error || rs.error).message) + "</p>"; return; }
+  const hoje = hojeISO();
+  const dias = [...Array(31)].map((_, i) => ym + "-" + String(i + 1).padStart(2, "0")).filter(d => d <= hoje);
+  const pres = new Set(pr.data.map(x => x.dia + "|" + x.nome));
+  const resp = {};
+  rs.data.forEach(x => { resp[x.dia + "|" + x.nome] = x; });
+  const nomes = JOGADORES.map(p => p.nome);
+  const cab = dias.map(d => "<th>" + d.slice(8) + "</th>").join("");
+  const linhas = nomes.map(n => {
+    let pts = 0, celulas = "";
+    dias.forEach(d => {
+      const k = d + "|" + n, p = pres.has(k), r = resp[k];
+      if (p) pts += PRES_PTS;
+      if (r) pts += +r.pontos || 0;
+      const marcaP = p ? "<b style='color:#0a7a3c'>P</b>" : "";
+      const marcaR = !r ? "" : r.correta ? "<span style='color:#2e9e5b'>✔</span>" : "<span style='color:#d64545'>✘</span>";
+      const dica = (p ? "Presença. " : "Sem presença. ") + (r ? (r.tipo === "nps" ? "NPS declarado " + r.resposta + "%" : "Resposta " + (r.correta ? "certa" : "errada")) + " (" + (r.pontos > 0 ? "+" : "") + (r.pontos || 0) + " pts)" : "Sem resposta");
+      celulas += "<td title='" + dica + "' style='text-align:center;white-space:nowrap'>" + marcaP + (marcaP && marcaR ? " " : "") + marcaR + "</td>";
+    });
+    return "<tr><td style='white-space:nowrap'>" + n + "</td>" + celulas + "<td><b>" + pts + "</b></td></tr>";
+  }).join("");
+  box.innerHTML = "<b>Registo do mês (gestão)</b><p class='rules'>P = entrou (presença, " + PRES_PTS + " pts). ✔ = desafio certo (+" + PRODUTO_PTS + "), ✘ = errado. Passa o rato sobre a célula para ver os detalhes. Atualizado a " + new Date().toLocaleTimeString("pt-PT") + ".</p>" +
+    "<table><tr><th>Pessoa</th>" + cab + "<th>Pontos do mês</th></tr>" + linhas + "</table>";
 }
 
 const LEITURAS = ["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04"];
