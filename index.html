@@ -671,7 +671,7 @@ async function registoDia() {
   const pres = new Set(pr.data.map(x => x.dia + "|" + x.nome));
   const resp = {};
   rs.data.forEach(x => { resp[x.dia + "|" + x.nome] = x; });
-  const nomes = JOGADORES.map(p => p.nome);
+  const nomes = JOGADORES.map(p => p.nome).sort((a, b) => a.localeCompare(b, "pt"));
   const cab = dias.map(d => "<th>" + d.slice(8) + "</th>").join("");
   const linhas = nomes.map(n => {
     let pts = 0, celulas = "";
@@ -686,7 +686,7 @@ async function registoDia() {
     });
     return "<tr><td style='white-space:nowrap'>" + n + "</td>" + celulas + "<td><b>" + pts + "</b></td></tr>";
   }).join("");
-  box.innerHTML = "<b>Registo do mês (gestão)</b><p class='rules'>P = entrou (presença, " + PRES_PTS + " pts). ✔ = desafio certo (+" + PRODUTO_PTS + "), ✘ = errado. Passa o rato sobre a célula para ver os detalhes. Atualizado a " + new Date().toLocaleTimeString("pt-PT") + ".</p>" +
+  box.innerHTML = "<style>#registoDia td,#registoDia th{border-left:1px solid #2a3350;border-right:1px solid #2a3350}</style><b>Registo do mês (gestão)</b><p class='rules'>P = entrou (presença, " + PRES_PTS + " pts). ✔ = desafio certo (+" + PRODUTO_PTS + "), ✘ = errado. Passa o rato sobre a célula para ver os detalhes. Atualizado a " + new Date().toLocaleTimeString("pt-PT") + ".</p>" +
     "<table><tr><th>Pessoa</th>" + cab + "<th>Pontos do mês</th></tr>" + linhas + "</table>";
 }
 
