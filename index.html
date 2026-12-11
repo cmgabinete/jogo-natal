@@ -738,8 +738,12 @@ async function lerSemana() {
   const mesOk = /dezembro/i.test(String(S.mes));
   const ok = mesOk && dia >= diaDom;
   const prox = LEITURAS.find(d => d >= hojeISO) || "–";
+  // Fora dos dias de leitura: só informa (sem vermelho), com o dia que a próxima leitura vai precisar.
+  const precisa = prox.startsWith("2026-12") ? +prox.slice(8) - 1 : 31;
   const estado = !mesOk
     ? "<b style='color:#d64545'>o Excel carregado é de " + S.mes + ", não de dezembro. Não serve para as leituras.</b>"
+    : !ehLeitura
+      ? "jogo atualizado até ao dia <b>" + dia + "</b>." + (prox !== "–" ? " A próxima leitura (" + prox.slice(8, 10) + "/" + prox.slice(5, 7) + ") precisa de dados até ao dia <b>" + precisa + "</b>." : "")
     : ok
       ? "<b style='color:#2e9e5b'>pronto para a leitura: dados de dezembro até ao dia " + dia + ".</b>"
       : "<b style='color:#d64545'>ainda não chega: precisa de dados de dezembro até ao dia " + diaDom + ", e o Excel está até ao dia " + dia + ".</b>";
