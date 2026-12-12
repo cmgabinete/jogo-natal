@@ -356,7 +356,9 @@ function render() {
   const wl = [...weeksWithData(ps), WK.length];
   const isTot = wk === WK.length;
   if (!wl.includes(wk)) wk = wl[wl.length - 1];
-  $("weeks").innerHTML = wl.map(w => `<button class="${w === wk ? "on" : ""}" data-w="${w}">${w === WK.length ? "Total" : "Semana " + (w + 1)}</button>`).join("");
+  const hj = new Date(), dHj = hj.getFullYear() === 2026 && hj.getMonth() === 11 ? hj.getDate() : 0;
+  const wAgora = WK.findIndex(([i, j]) => dHj >= i && dHj <= j);
+  $("weeks").innerHTML = wl.map(w => `<button class="${w === wk ? "on" : ""}" data-w="${w}">${w === WK.length ? "Total" : "Semana " + (w + 1) + (w === wAgora ? " · a decorrer" : "")}</button>`).join("");
   $("weeks").querySelectorAll("button").forEach(b => b.onclick = () => { wk = +b.dataset.w; render(); });
 
   animateTrack(ps, wk);
