@@ -358,7 +358,12 @@ function render() {
   if (!wl.includes(wk)) wk = wl[wl.length - 1];
   const hj = new Date(), dHj = hj.getFullYear() === 2026 && hj.getMonth() === 11 ? hj.getDate() : 0;
   const wAgora = WK.findIndex(([i, j]) => dHj >= i && dHj <= j);
-  $("weeks").innerHTML = wl.map(w => `<button class="${w === wk ? "on" : ""}" data-w="${w}">${w === WK.length ? "Total" : "Semana " + (w + 1) + (w === wAgora ? '<small style="display:block;font-size:10px;font-weight:500;opacity:.85">a decorrer</small>' : "")}</button>`).join("");
+  // shortcut: último dia com alguma venda no Excel; se o último dia carregado não tiver vendas nenhumas, mostra o anterior.
+  let ultD = 0;
+  ps.forEach(p => [p.tv, p.en, p.se, p.dv].forEach(a => a.forEach((x, i) => { if (num(x)) ultD = Math.max(ultD, i + 1); })));
+  const pq = t => '<small style="display:block;font-size:10px;font-weight:500;opacity:.85">' + t + '</small>';
+  const ate = w => pq("vendas até dia " + Math.min(w === WK.length ? ultD : WK[w][1], ultD));
+  $("weeks").innerHTML = wl.map(w => `<button class="${w === wk ? "on" : ""}" data-w="${w}">${w === WK.length ? "Total" + ate(w) : "Semana " + (w + 1) + (w === wAgora ? pq("a decorrer") : "") + ate(w)}</button>`).join("");
   $("weeks").querySelectorAll("button").forEach(b => b.onclick = () => { wk = +b.dataset.w; render(); });
 
   animateTrack(ps, wk);
